@@ -82,7 +82,11 @@ AWS_REGION=us-east-2 ./deploy/teardown.sh   # delete everything; a new deploy ge
 ### SharePoint
 
 SharePoint can't run the app, but you can put the hosted link on a SharePoint page
-(Button or Link block). Showing the app *inside* a page with the Embed block isn't
+(Button or Link block). To skip the password prompt, use the secret link
+`https://<your-host>/?key=<APP_PASSWORD>` as the link target: it signs people in
+automatically and then drops the key from the address bar. Anyone holding that link
+can use the app (and incur AWS costs), so keep the SharePoint page limited to coworkers
+and rotate `APP_PASSWORD` (redeploy) if it leaks. Showing the app *inside* a page with the Embed block isn't
 recommended:
 - A SharePoint admin has to approve the domain.
 - Browsers usually block the sign-in cookie inside the embed.

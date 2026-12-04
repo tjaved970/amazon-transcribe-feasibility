@@ -34,8 +34,20 @@ button{{background:#2563eb;color:#fff;border-color:#2563eb;font-weight:600;curso
 <button>Sign in</button></form></body></html>""", status_code=401 if error else 200)
 
 
+def _sign_in_response(request: Request, target: str) -> RedirectResponse:
+    resp = RedirectResponse(target, status_code=303)
+    secure = request.headers.get("x-forwarded-proto") == "https" or request.url.scheme == "https"
+    resp.set_cookie(COOKIE, _token(), httponly=True, samesite="lax", secure=secure, max_age=30 * 24 * 3600)
+    return resp
+
+
 async def middleware(request: Request, call_next):
     path = request.url.path
+    # Secret-link sign-in: https://host/?key=<APP_PASSWORD> logs the visitor in with no typing
+    # (e.g. a link shared on SharePoint), then redirects to the same page without the key.
+    key = request.query_params.get("key")
+    if config.APP_PASSWORD and key and hmac.compare_digest(key, config.APP_PASSWORD):
+        return _sign_in_response(request, path)
     if path == "/login" or is_authed(request.cookies):
         return await call_next(request)
     if path.startswith("/api/"):
@@ -47,7 +59,4 @@ async def login(request: Request):
     form = await request.form()
     if not hmac.compare_digest(str(form.get("password", "")), config.APP_PASSWORD):
         return login_page("Wrong password")
-    resp = RedirectResponse("/", status_code=303)
-    secure = request.headers.get("x-forwarded-proto") == "https" or request.url.scheme == "https"
-    resp.set_cookie(COOKIE, _token(), httponly=True, samesite="lax", secure=secure, max_age=30 * 24 * 3600)
-    return resp
+    return _sign_in_response(request, "/")
